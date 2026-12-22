@@ -2,7 +2,32 @@ const pool = require('../config/db');
 
 const getTickets = async (req, res) => {
   try {
-    const result = await pool.query('SELECT * FROM tickets ORDER BY id DESC');
+    const { estado, prioridad, departamento } = req.query;
+    const condiciones = [];
+    const valores = [];
+
+    if (estado) {
+      valores.push(estado);
+      condiciones.push(`estado = $${valores.length}`);
+    }
+
+    if (prioridad) {
+      valores.push(prioridad);
+      condiciones.push(`prioridad = $${valores.length}`);
+    }
+
+    if (departamento) {
+      valores.push(departamento);
+      condiciones.push(`departamento = $${valores.length}`);
+    }
+
+    let query = 'SELECT * FROM tickets';
+    if (condiciones.length > 0) {
+      query += ' WHERE ' + condiciones.join(' AND ');
+    }
+    query += ' ORDER BY id DESC';
+
+    const result = await pool.query(query, valores);
     res.json(result.rows);
   } catch (error) {
     res.status(500).json({ error: error.message });
@@ -38,7 +63,7 @@ const createTicket = async (req, res) => {
       prioridad,
       asignado_a,
       solucion,
-    } = req.body;
+    } = req.body || {};
 
     if (!departamento || !solicitante || !extension || !edificio || !area || !descripcion) {
       return res.status(400).json({
@@ -105,7 +130,7 @@ const updateTicket = async (req, res) => {
       prioridad,
       asignado_a,
       solucion,
-    } = req.body;
+    } = req.body || {};
 
     const cerradoEn = estado === 'resuelto' || estado === 'cerrado' ? new Date() : null;
 
