@@ -40,13 +40,13 @@ const createTicket = async (req, res) => {
       solucion,
     } = req.body;
 
-    if (!departamento || !solicitante || !descripcion) {
+    if (!departamento || !solicitante || !extension || !edificio || !area || !descripcion) {
       return res.status(400).json({
-        error: 'Los campos departamento, solicitante y descripcion son obligatorios',
+        error: 'departamento, solicitante, extension, edificio, area y descripcion son obligatorios',
       });
     }
 
-    const result = await pool.query(
+    const insertResult = await pool.query(
       `INSERT INTO tickets (
         folio, departamento, solicitante, extension, edificio,
         categoria, equipo_afectado, area, descripcion,
@@ -57,11 +57,11 @@ const createTicket = async (req, res) => {
         folio || null,
         departamento,
         solicitante,
-        extension || null,
-        edificio || null,
+        extension,
+        edificio,
         categoria || null,
         equipo_afectado || null,
-        area || null,
+        area,
         descripcion,
         estado || 'abierto',
         prioridad || 'media',
@@ -70,7 +70,19 @@ const createTicket = async (req, res) => {
       ]
     );
 
-    res.status(201).json(result.rows[0]);
+    let ticket = insertResult.rows[0];
+
+    if (!ticket.folio) {
+      const year = new Date().getFullYear();
+      const folioAuto = `DGERI-${year}-${String(ticket.id).padStart(4, '0')}`;
+      const updateResult = await pool.query(
+        'UPDATE tickets SET folio = $1 WHERE id = $2 RETURNING *',
+        [folioAuto, ticket.id]
+      );
+      ticket = updateResult.rows[0];
+    }
+
+    res.status(201).json(ticket);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
